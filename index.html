@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>WILDCLASH</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0a1a0f; font-family: system-ui, -apple-system, sans-serif; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    #boot {
+      position: fixed; inset: 0; z-index: 2000;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: #0a1a0f; color: #a5d6a7; gap: 10px;
+    }
+    #boot.hidden { display: none; }
+    #boot h1 { font-size: 32px; letter-spacing: 6px; color: #81c784; }
+    #boot p { font-size: 13px; opacity: 0.75; }
+    #hud-info {
+      position: fixed; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left));
+      background: rgba(0,15,8,0.65); color: #e8f5e9; padding: 8px 12px; border-radius: 8px;
+      font-size: 12px; line-height: 1.45; z-index: 100; pointer-events: none; backdrop-filter: blur(4px);
+    }
+    #hud-info strong { color: #a5d6a7; }
+    .bars {
+      position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom));
+      width: 170px; z-index: 100; pointer-events: none; display: flex; flex-direction: column; gap: 5px;
+    }
+    .bar-row { display: flex; align-items: center; gap: 6px; color: #e8f5e9; font-size: 11px; }
+    .bar-row span { width: 28px; opacity: 0.85; }
+    .track { flex: 1; height: 10px; background: rgba(0,0,0,0.55); border-radius: 5px; overflow: hidden; border: 1px solid rgba(255,255,255,0.12); }
+    .fill { height: 100%; border-radius: 5px; transition: width 0.12s; }
+    .hp { background: linear-gradient(90deg,#c62828,#ef5350); }
+    .hunger { background: linear-gradient(90deg,#ef6c00,#ffb74d); }
+    .sta { background: linear-gradient(90deg,#1565c0,#42a5f5); }
+    .crosshair {
+      position: fixed; top: 50%; left: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px;
+      border: 2px solid rgba(255,255,255,0.7); border-radius: 50%; z-index: 90; pointer-events: none;
+      box-shadow: 0 0 4px rgba(0,0,0,0.5);
+    }
+    #msg {
+      position: fixed; top: 20%; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,0.75); color: #e8f5e9; padding: 8px 16px; border-radius: 8px;
+      font-size: 14px; z-index: 150; opacity: 0; transition: opacity 0.25s; pointer-events: none;
+    }
+    #msg.show { opacity: 1; }
+    #hotbar {
+      position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+      display: flex; gap: 4px; z-index: 100;
+    }
+    .slot {
+      width: 42px; height: 42px; background: rgba(0,20,10,0.7); border: 2px solid rgba(255,255,255,0.2);
+      border-radius: 6px; display: flex; align-items: center; justify-content: center; position: relative;
+      color: #e8f5e9; font-size: 9px; cursor: pointer;
+    }
+    .slot.sel { border-color: #81c784; box-shadow: 0 0 8px rgba(129,199,132,0.45); }
+    .slot .cnt { position: absolute; bottom: 2px; right: 3px; font-size: 10px; font-weight: 700; }
+    .slot .ico { width: 16px; height: 16px; border-radius: 3px; }
+    #inv-panel {
+      display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
+      width: min(520px, 94vw); max-height: 80vh; overflow: auto; z-index: 160;
+      background: rgba(8,18,12,0.95); border: 1px solid rgba(129,199,132,0.35); border-radius: 12px;
+      padding: 16px; color: #e8f5e9;
+    }
+    #inv-panel.open { display: block; }
+    #inv-panel h3 { margin: 0 0 10px; color: #a5d6a7; font-size: 15px; }
+    .inv-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-bottom: 14px; }
+    .craft-row {
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(255,255,255,0.05); padding: 8px 10px; border-radius: 6px; font-size: 12px; margin-bottom: 6px;
+    }
+    .craft-row button {
+      background: #2e7d32; color: #fff; border: none; border-radius: 4px; padding: 4px 10px; font-size: 11px; cursor: pointer;
+    }
+    #mobile {
+      display: none; position: fixed; inset: 0; z-index: 95; pointer-events: none;
+    }
+    @media (pointer: coarse), (max-width: 900px) {
+      #mobile { display: block; }
+    }
+    .joy {
+      position: absolute; left: max(20px, env(safe-area-inset-left)); bottom: max(28px, env(safe-area-inset-bottom));
+      width: 110px; height: 110px; border-radius: 50%; background: rgba(255,255,255,0.12);
+      border: 2px solid rgba(255,255,255,0.25); pointer-events: auto; touch-action: none;
+    }
+    .knob {
+      position: absolute; top: 50%; left: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px;
+      border-radius: 50%; background: rgba(255,255,255,0.45); border: 2px solid rgba(255,255,255,0.6);
+    }
+    .abtn-wrap {
+      position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom));
+      display: flex; flex-direction: column; gap: 10px; align-items: flex-end; pointer-events: auto;
+    }
+    .abtn {
+      width: 58px; height: 58px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.35);
+      background: rgba(0,30,15,0.55); color: #e8f5e9; font-size: 11px; font-weight: 600;
+      display: flex; align-items: center; justify-content: center; touch-action: manipulation; user-select: none;
+    }
+    .abtn.big { width: 68px; height: 68px; font-size: 13px; }
+    .abtn:active, .abtn.on { background: rgba(76,175,80,0.55); }
+    .hint {
+      position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top));
+      font-size: 11px; color: rgba(232,245,233,0.7); z-index: 100; pointer-events: none; text-align: right;
+      background: rgba(0,0,0,0.4); padding: 6px 10px; border-radius: 8px; line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div id="boot"><h1>WILDCLASH</h1><p>Gerando mundo...</p></div>
+  <div id="hud-info">Carregando...</div>
+  <div class="crosshair"></div>
+  <div class="bars">
+    <div class="bar-row"><span>HP</span><div class="track"><div class="fill hp" id="bar-hp" style="width:100%"></div></div></div>
+    <div class="bar-row"><span>Fome</span><div class="track"><div class="fill hunger" id="bar-hunger" style="width:100%"></div></div></div>
+    <div class="bar-row"><span>Sta</span><div class="track"><div class="fill sta" id="bar-sta" style="width:100%"></div></div></div>
+  </div>
+  <div id="msg"></div>
+  <div id="hotbar"></div>
+  <div id="inv-panel">
+    <h3>Inventário</h3>
+    <div class="inv-grid" id="inv-grid"></div>
+    <h3>Fabricação</h3>
+    <div id="craft-list"></div>
+    <p style="font-size:11px;opacity:0.7;margin-top:8px">Tab fecha · F usa item · 1-8 hotbar · B construção</p>
+  </div>
+  <div class="hint">
+    WASD + Mouse · E ação · Tab inventário<br/>
+    B construir · R girar · Q remover · F1-F3 gráficos
+  </div>
+  <div id="mobile">
+    <div class="joy" id="joy"><div class="knob" id="knob"></div></div>
+    <div class="abtn-wrap">
+      <div class="abtn" data-a="interact">Usar</div>
+      <div class="abtn" data-a="crouch">Agachar</div>
+      <div class="abtn" data-a="sprint">Correr</div>
+      <div class="abtn big" data-a="jump">Pular</div>
+    </div>
+  </div>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
